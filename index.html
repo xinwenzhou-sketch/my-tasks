@@ -1,0 +1,603 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="我的任务">
+<meta name="theme-color" content="#1a1a1a">
+<title>我的任务</title>
+<link rel="manifest" href="./manifest.json">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #ffffff;
+    --bg2: #f5f5f3;
+    --bg3: #efefed;
+    --text: #1a1a1a;
+    --text2: #666660;
+    --text3: #999994;
+    --border: rgba(0,0,0,0.1);
+    --border2: rgba(0,0,0,0.18);
+    --radius: 12px;
+    --radius-sm: 8px;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1a1a1a;
+      --bg2: #242424;
+      --bg3: #2e2e2e;
+      --text: #f0f0ee;
+      --text2: #999994;
+      --text3: #666660;
+      --border: rgba(255,255,255,0.1);
+      --border2: rgba(255,255,255,0.18);
+    }
+  }
+
+  html, body {
+    height: 100%;
+    font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body {
+    display: flex;
+    flex-direction: column;
+    max-width: 640px;
+    margin: 0 auto;
+    min-height: 100vh;
+    min-height: 100dvh;
+  }
+
+  /* Header */
+  .header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 20px 12px;
+    border-bottom: 0.5px solid var(--border);
+    position: sticky;
+    top: 0;
+    background: var(--bg);
+    z-index: 10;
+  }
+  .header-left { display: flex; flex-direction: column; gap: 2px; }
+  .app-title { font-size: 20px; font-weight: 600; letter-spacing: -0.3px; }
+  .task-count { font-size: 12px; color: var(--text3); }
+  .add-btn {
+    width: 36px; height: 36px;
+    border-radius: 50%;
+    background: var(--text);
+    color: var(--bg);
+    border: none;
+    font-size: 22px;
+    line-height: 1;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+    transition: transform 0.15s, opacity 0.15s;
+  }
+  .add-btn:active { transform: scale(0.93); opacity: 0.8; }
+
+  /* Filter tabs */
+  .filters {
+    display: flex;
+    gap: 6px;
+    padding: 10px 20px;
+    border-bottom: 0.5px solid var(--border);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .filters::-webkit-scrollbar { display: none; }
+  .filter-btn {
+    flex-shrink: 0;
+    padding: 5px 14px;
+    border-radius: 20px;
+    border: 0.5px solid var(--border2);
+    background: transparent;
+    color: var(--text2);
+    font-size: 13px;
+    cursor: pointer;
+    transition: all 0.15s;
+    font-family: inherit;
+  }
+  .filter-btn.active {
+    background: var(--text);
+    color: var(--bg);
+    border-color: transparent;
+  }
+
+  /* Main content */
+  .content { flex: 1; padding: 12px 16px 100px; overflow-y: auto; }
+
+  /* Add/Edit form */
+  .form-overlay {
+    display: none;
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.4);
+    z-index: 100;
+    align-items: flex-end;
+    justify-content: center;
+  }
+  .form-overlay.open { display: flex; }
+
+  .form-sheet {
+    background: var(--bg);
+    width: 100%;
+    max-width: 640px;
+    border-radius: 20px 20px 0 0;
+    padding: 20px 20px 40px;
+    animation: slideUp 0.25s ease;
+  }
+  @keyframes slideUp {
+    from { transform: translateY(100%); }
+    to { transform: translateY(0); }
+  }
+
+  .form-handle {
+    width: 36px; height: 4px;
+    background: var(--border2);
+    border-radius: 2px;
+    margin: 0 auto 16px;
+  }
+  .form-title { font-size: 16px; font-weight: 600; margin-bottom: 16px; }
+
+  .form-group { margin-bottom: 14px; }
+  .form-label { font-size: 12px; color: var(--text2); margin-bottom: 6px; display: block; }
+  .form-input {
+    width: 100%;
+    padding: 10px 12px;
+    border: 0.5px solid var(--border2);
+    border-radius: var(--radius-sm);
+    background: var(--bg2);
+    color: var(--text);
+    font-size: 15px;
+    font-family: inherit;
+    outline: none;
+    transition: border-color 0.15s;
+  }
+  .form-input:focus { border-color: var(--text2); }
+
+  .form-actions { display: flex; gap: 10px; margin-top: 18px; }
+  .btn-confirm {
+    flex: 1;
+    padding: 12px;
+    background: var(--text);
+    color: var(--bg);
+    border: none;
+    border-radius: var(--radius-sm);
+    font-size: 15px;
+    font-weight: 500;
+    cursor: pointer;
+    font-family: inherit;
+    transition: opacity 0.15s;
+  }
+  .btn-confirm:active { opacity: 0.75; }
+  .btn-cancel-form {
+    flex: 1;
+    padding: 12px;
+    background: var(--bg2);
+    color: var(--text2);
+    border: none;
+    border-radius: var(--radius-sm);
+    font-size: 15px;
+    cursor: pointer;
+    font-family: inherit;
+  }
+
+  /* Task cards */
+  .task-card {
+    background: var(--bg);
+    border: 0.5px solid var(--border);
+    border-left: 3px solid #ccc;
+    border-radius: var(--radius);
+    padding: 12px 14px;
+    margin-bottom: 10px;
+    transition: opacity 0.2s;
+    cursor: pointer;
+  }
+  .task-card.done { opacity: 0.5; }
+
+  .task-top {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    margin-bottom: 8px;
+  }
+
+  .task-check {
+    width: 20px; height: 20px;
+    border: 1.5px solid var(--border2);
+    border-radius: 50%;
+    flex-shrink: 0;
+    margin-top: 1px;
+    display: flex; align-items: center; justify-content: center;
+    transition: all 0.15s;
+  }
+  .task-check.checked {
+    background: var(--text2);
+    border-color: var(--text2);
+  }
+  .task-check.checked::after {
+    content: '';
+    width: 6px; height: 10px;
+    border: 2px solid var(--bg);
+    border-top: none; border-left: none;
+    transform: rotate(45deg) translateY(-1px);
+    display: block;
+  }
+
+  .task-name {
+    flex: 1;
+    font-size: 15px;
+    font-weight: 500;
+    line-height: 1.4;
+    word-break: break-all;
+  }
+  .task-card.done .task-name {
+    text-decoration: line-through;
+    color: var(--text3);
+  }
+
+  .task-del {
+    width: 24px; height: 24px;
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    color: var(--text3);
+    font-size: 16px;
+    display: flex; align-items: center; justify-content: center;
+    border-radius: 6px;
+    flex-shrink: 0;
+    transition: color 0.15s;
+  }
+  .task-del:hover { color: #E24B4A; }
+
+  .task-meta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    padding-left: 30px;
+  }
+
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    font-size: 11px;
+    font-weight: 500;
+    padding: 3px 8px;
+    border-radius: 20px;
+  }
+  .badge-overdue  { background: #EEEDFE; color: #3C3489; }
+  .badge-urgent   { background: #FCEBEB; color: #A32D2D; }
+  .badge-soon     { background: #FAEEDA; color: #854F0B; }
+  .badge-normal   { background: #EAF3DE; color: #3B6D11; }
+  .badge-nodue    { background: #F1EFE8; color: #5F5E5A; }
+  .badge-done     { background: #F1EFE8; color: #5F5E5A; }
+
+  .task-deadline { font-size: 12px; color: var(--text3); }
+  .task-elapsed  { font-size: 11px; color: var(--text3); }
+
+  /* Empty state */
+  .empty {
+    text-align: center;
+    padding: 60px 20px;
+    color: var(--text3);
+  }
+  .empty-icon { font-size: 40px; margin-bottom: 12px; }
+  .empty-text { font-size: 14px; }
+
+  /* Export/Import bar */
+  .bottom-bar {
+    position: fixed;
+    bottom: 0; left: 0; right: 0;
+    max-width: 640px;
+    margin: 0 auto;
+    display: flex;
+    gap: 8px;
+    padding: 10px 16px 24px;
+    background: var(--bg);
+    border-top: 0.5px solid var(--border);
+    z-index: 10;
+  }
+  .bar-btn {
+    flex: 1;
+    padding: 10px;
+    background: var(--bg2);
+    border: 0.5px solid var(--border);
+    border-radius: var(--radius-sm);
+    color: var(--text2);
+    font-size: 13px;
+    cursor: pointer;
+    font-family: inherit;
+    transition: background 0.15s;
+  }
+  .bar-btn:active { background: var(--bg3); }
+
+  /* Install hint */
+  .install-hint {
+    display: none;
+    background: #EAF3DE;
+    color: #3B6D11;
+    font-size: 12px;
+    text-align: center;
+    padding: 8px 16px;
+  }
+</style>
+</head>
+<body>
+
+<div class="install-hint" id="install-hint">
+  💡 在浏览器菜单中选择「添加到主屏幕」即可安装到手机
+</div>
+
+<div class="header">
+  <div class="header-left">
+    <span class="app-title">我的任务</span>
+    <span class="task-count" id="task-count">加载中…</span>
+  </div>
+  <button class="add-btn" onclick="openForm()" aria-label="新建任务">+</button>
+</div>
+
+<div class="filters">
+  <button class="filter-btn active" onclick="setFilter('all',this)">全部</button>
+  <button class="filter-btn" onclick="setFilter('pending',this)">进行中</button>
+  <button class="filter-btn" onclick="setFilter('urgent',this)">紧急</button>
+  <button class="filter-btn" onclick="setFilter('done',this)">已完成</button>
+</div>
+
+<div class="content" id="task-list"></div>
+
+<div class="bottom-bar">
+  <button class="bar-btn" onclick="exportTasks()">📤 导出备份</button>
+  <button class="bar-btn" onclick="document.getElementById('import-input').click()">📥 导入恢复</button>
+  <input type="file" id="import-input" accept=".json" style="display:none" onchange="importTasks(event)">
+</div>
+
+<!-- Add/Edit form -->
+<div class="form-overlay" id="form-overlay" onclick="handleOverlayClick(event)">
+  <div class="form-sheet" id="form-sheet">
+    <div class="form-handle"></div>
+    <div class="form-title" id="form-title">新建任务</div>
+
+    <div class="form-group">
+      <label class="form-label">任务名称 *</label>
+      <input class="form-input" id="inp-name" placeholder="输入任务名称…" maxlength="100">
+    </div>
+    <div class="form-group">
+      <label class="form-label">截止时间</label>
+      <input class="form-input" id="inp-due" type="datetime-local">
+    </div>
+    <div class="form-group">
+      <label class="form-label">备注</label>
+      <input class="form-input" id="inp-note" placeholder="可选备注…" maxlength="200">
+    </div>
+
+    <div class="form-actions">
+      <button class="btn-cancel-form" onclick="closeForm()">取消</button>
+      <button class="btn-confirm" onclick="saveTask()">保存</button>
+    </div>
+  </div>
+</div>
+
+<script>
+let tasks = [];
+let filter = 'all';
+let editId = null;
+let timer = null;
+
+function load() {
+  try { tasks = JSON.parse(localStorage.getItem('tm2-tasks') || '[]'); } catch(e) { tasks = []; }
+}
+function save() {
+  localStorage.setItem('tm2-tasks', JSON.stringify(tasks));
+}
+
+/* ---- Form ---- */
+function openForm(id) {
+  editId = id || null;
+  const t = id ? tasks.find(t => t.id === id) : null;
+  document.getElementById('form-title').textContent = id ? '编辑任务' : '新建任务';
+  document.getElementById('inp-name').value = t ? t.name : '';
+  document.getElementById('inp-note').value = t ? (t.note || '') : '';
+  document.getElementById('inp-due').value = t && t.due ? toDatetimeLocal(t.due) : '';
+  document.getElementById('form-overlay').classList.add('open');
+  setTimeout(() => document.getElementById('inp-name').focus(), 300);
+}
+function closeForm() {
+  document.getElementById('form-overlay').classList.remove('open');
+  editId = null;
+}
+function handleOverlayClick(e) {
+  if (e.target === document.getElementById('form-overlay')) closeForm();
+}
+function toDatetimeLocal(ts) {
+  const d = new Date(ts - new Date().getTimezoneOffset() * 60000);
+  return d.toISOString().slice(0,16);
+}
+function saveTask() {
+  const name = document.getElementById('inp-name').value.trim();
+  if (!name) { document.getElementById('inp-name').focus(); return; }
+  const dueVal = document.getElementById('inp-due').value;
+  const due = dueVal ? new Date(dueVal).getTime() : null;
+  const note = document.getElementById('inp-note').value.trim();
+
+  if (editId) {
+    const t = tasks.find(t => t.id === editId);
+    if (t) { t.name = name; t.due = due; t.note = note; }
+  } else {
+    tasks.unshift({ id: Date.now(), name, due, note, start: Date.now(), done: false });
+  }
+  save(); closeForm(); render();
+}
+
+/* ---- Task actions ---- */
+function toggleDone(id, e) {
+  e.stopPropagation();
+  const t = tasks.find(t => t.id === id);
+  if (t) {
+    t.done = !t.done;
+    t.doneAt = t.done ? Date.now() : null;
+    save(); render();
+  }
+}
+function deleteTask(id, e) {
+  e.stopPropagation();
+  if (!confirm('删除这个任务？')) return;
+  tasks = tasks.filter(t => t.id !== id);
+  save(); render();
+}
+
+/* ---- Filter ---- */
+function setFilter(f, btn) {
+  filter = f;
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  render();
+}
+
+/* ---- Badge & color ---- */
+function getStatus(t) {
+  if (t.done) return { cls: 'badge-done', text: '已完成', color: '#888780' };
+  if (!t.due) return { cls: 'badge-nodue', text: '无截止', color: '#9FE1CB' };
+  const diff = t.due - Date.now();
+  if (diff < 0) return { cls: 'badge-overdue', text: '已逾期', color: '#7F77DD' };
+  if (diff < 3600000) return { cls: 'badge-urgent', text: '紧急', color: '#E24B4A' };
+  if (diff < 86400000) return { cls: 'badge-soon', text: '今天截止', color: '#EF9F27' };
+  return { cls: 'badge-normal', text: '进行中', color: '#639922' };
+}
+
+function fmtDue(ts) {
+  if (!ts) return '';
+  const d = new Date(ts), now = new Date();
+  const isToday = d.toDateString() === now.toDateString();
+  const isTomorrow = d.toDateString() === new Date(now.getTime()+86400000).toDateString();
+  const time = d.toLocaleTimeString('zh', { hour: '2-digit', minute: '2-digit' });
+  if (isToday) return '今天 ' + time;
+  if (isTomorrow) return '明天 ' + time;
+  return d.toLocaleDateString('zh', { month: 'numeric', day: 'numeric' }) + ' ' + time;
+}
+
+function fmtElapsed(t) {
+  const start = t.start || t.id;
+  const end = (t.done && t.doneAt) ? t.doneAt : Date.now();
+  const ms = Math.max(0, end - start);
+  const h = Math.floor(ms / 3600000);
+  const m = Math.floor((ms % 3600000) / 60000);
+  if (h >= 24) return Math.floor(h/24) + '天' + (h%24 ? h%24+'小时' : '');
+  if (h > 0) return h + '小时' + m + '分';
+  return m + '分钟';
+}
+
+/* ---- Render ---- */
+function getVisible() {
+  return tasks.filter(t => {
+    if (filter === 'done') return t.done;
+    if (filter === 'pending') return !t.done;
+    if (filter === 'urgent') {
+      if (t.done) return false;
+      if (!t.due) return false;
+      return (t.due - Date.now()) < 86400000;
+    }
+    return true;
+  });
+}
+
+function render() {
+  const visible = getVisible();
+  const pending = tasks.filter(t => !t.done).length;
+  document.getElementById('task-count').textContent =
+    pending > 0 ? pending + ' 项待完成' : '所有任务已完成 ✓';
+
+  const list = document.getElementById('task-list');
+  if (!visible.length) {
+    list.innerHTML = `<div class="empty"><div class="empty-icon">📋</div><div class="empty-text">暂无任务</div></div>`;
+    return;
+  }
+
+  list.innerHTML = visible.map(t => {
+    const s = getStatus(t);
+    const elapsed = fmtElapsed(t);
+    const due = fmtDue(t.due);
+    return `<div class="task-card${t.done?' done':''}" style="border-left-color:${s.color}" onclick="openForm(${t.id})">
+      <div class="task-top">
+        <div class="task-check${t.done?' checked':''}" onclick="toggleDone(${t.id},event)" role="button" aria-label="${t.done?'标记未完成':'标记完成'}"></div>
+        <span class="task-name">${escHtml(t.name)}</span>
+        <button class="task-del" onclick="deleteTask(${t.id},event)" aria-label="删除">✕</button>
+      </div>
+      <div class="task-meta">
+        <span class="badge ${s.cls}">${s.text}</span>
+        ${due ? `<span class="task-deadline">截止 ${due}</span>` : ''}
+        <span class="task-elapsed">历时 ${elapsed}</span>
+        ${t.note ? `<span class="task-deadline" style="font-style:italic">${escHtml(t.note)}</span>` : ''}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function escHtml(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+/* ---- Export / Import ---- */
+function exportTasks() {
+  const data = JSON.stringify({ version: 1, exported: new Date().toISOString(), tasks }, null, 2);
+  const blob = new Blob([data], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = '我的任务备份_' + new Date().toLocaleDateString('zh').replace(/\//g,'-') + '.json';
+  a.click();
+}
+function importTasks(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    try {
+      const data = JSON.parse(ev.target.result);
+      const imported = data.tasks || data;
+      if (!Array.isArray(imported)) throw new Error('格式错误');
+      if (!confirm(`即将导入 ${imported.length} 个任务，会覆盖现有数据，确认吗？`)) return;
+      tasks = imported;
+      save(); render();
+      alert('导入成功！');
+    } catch(err) { alert('导入失败：文件格式不正确'); }
+  };
+  reader.readAsText(file);
+  e.target.value = '';
+}
+
+/* ---- PWA install hint ---- */
+let deferredPrompt = null;
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  deferredPrompt = e;
+});
+if (/iPhone|iPad|iPod/.test(navigator.userAgent) && !navigator.standalone) {
+  document.getElementById('install-hint').style.display = 'block';
+}
+
+/* ---- Service Worker ---- */
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js').catch(() => {});
+}
+
+/* ---- Keyboard ---- */
+document.getElementById('inp-name').addEventListener('keydown', e => {
+  if (e.key === 'Enter') saveTask();
+});
+
+/* ---- Init ---- */
+load();
+render();
+timer = setInterval(render, 60000);
+</script>
+</body>
+</html>
