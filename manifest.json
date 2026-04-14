@@ -4,8 +4,8 @@
   "description": "本地任务管理，数据不上传",
   "start_url": "./index.html",
   "display": "standalone",
-  "background_color": "#ffffff",
-  "theme_color": "#1a1a1a",
+  "background_color": "#4A90D9",
+  "theme_color": "#4A90D9",
   "orientation": "portrait-primary",
   "icons": [
     {
